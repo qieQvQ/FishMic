@@ -244,6 +244,14 @@ internal sealed partial class MainWindow : Window
                                  MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) Start();
     }
 
+    void FishAiClick(object sender, RoutedEventArgs e) => OpenWebsite("https://myfishai.cn/", "FishAi");
+
+    void OpenWebsite(string address, string title)
+    {
+        try { Process.Start(new ProcessStartInfo(address) { UseShellExecute = true }); }
+        catch (Exception) { MessageBox.Show(this, "请用浏览器访问 " + address, title); }
+    }
+
     void OpenSound(object sender, RoutedEventArgs e)
     {
         try { Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }); }

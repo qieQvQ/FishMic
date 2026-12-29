@@ -1,8 +1,6 @@
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Windows;
-using System.Windows.Input;
 
 namespace FishMic;
 
@@ -137,14 +135,8 @@ internal sealed partial class MainWindow
         }
     }
 
-    void OpenVendor(string address)
-    {
-        try { Process.Start(new ProcessStartInfo(address) { UseShellExecute = true }); }
-        catch (Exception) { MessageBox.Show(this, "请用浏览器访问 " + address, "VB-Audio"); }
-    }
-
-    void DriverWebsite(object sender, RoutedEventArgs e) => OpenVendor(CableInstaller.Website);
-    void DriverLicense(object sender, RoutedEventArgs e) => OpenVendor(CableInstaller.License);
+    void DriverWebsite(object sender, RoutedEventArgs e) => OpenWebsite(CableInstaller.Website, "VB-Audio");
+    void DriverLicense(object sender, RoutedEventArgs e) => OpenWebsite(CableInstaller.License, "VB-Audio");
 
     protected override void OnClosing(CancelEventArgs e)
     {

@@ -66,9 +66,10 @@ internal fun Dashboard(
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val compact = maxHeight < 680.dp
+        val compact = maxHeight < 760.dp
         val side = if (maxWidth < 360.dp) 16.dp else 24.dp
-        val heroHeight = (maxHeight * 0.31f).coerceIn(144.dp, 275.dp)
+        // Reserve space for the controls and sponsor. The compact layout uses smaller gaps.
+        val heroHeight = (maxHeight - if (compact) 555.dp else 602.dp).coerceIn(100.dp, 275.dp)
         Column(
             Modifier.widthIn(max = 490.dp).fillMaxWidth()
                 .verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
@@ -196,6 +197,8 @@ internal fun Dashboard(
                 paired -> "点击电脑卡片可更换配对"
                 else -> "连接同一 Wi-Fi，扫描电脑端的二维码"
             }, color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(if (compact) 16.dp else 22.dp))
+            FishAiBanner()
         }
     }
 }
