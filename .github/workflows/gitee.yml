@@ -1,0 +1,38 @@
+name: Mirror FishMic to Gitee
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  release:
+    types: [published, edited, released]
+  workflow_dispatch:
+  # Catch late uploads and retry after transient failures.
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitee-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'qieQvQ/FishMic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out trusted main and all tags
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Push main, version tags and published releases
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_OWNER: ${{ vars.GITEE_OWNER }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/gitee.py
