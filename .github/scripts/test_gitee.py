@@ -19,10 +19,17 @@ class MirrorTests(unittest.TestCase):
     def test_profile_privacy(self):
         private_email = "1" * 8 + "@" + "qq.com"
         user = dict(name="FishAi", login="fish", email=private_email)
-        mirror.check_profile(user, {"name": "FishAi"})
+        mirror.check_profile(user, {"name": "FishAi", "login": "fish"})
         with self.assertRaisesRegex(mirror.MirrorError, "public email") as error:
             mirror.check_profile(user, user)
         self.assertNotIn(private_email, str(error.exception))
+        user["login"] = "alias-" + "2" * 6
+        with patch.object(mirror, "OWNER", ""), self.assertRaises(mirror.MirrorError):
+            mirror.check_profile(user, dict(login=user["login"]))
+        with patch.object(mirror, "OWNER", user["login"]):
+            mirror.check_profile(user, dict(login=user["login"]))
+            with self.assertRaises(mirror.MirrorError):
+                mirror.check_profile(user, user)
 
     def test_unrelated_destination(self):
         def foreign(*args, **kwargs):
@@ -33,6 +40,33 @@ class MirrorTests(unittest.TestCase):
             raise AssertionError("Attempted a write")
         with patch.object(mirror, "git", foreign), self.assertRaises(mirror.MirrorError):
             mirror.sync_git("", "", {}, False, {})
+
+    def test_personal_repository(self):
+        user = dict(id=10, name="FishAi", login="example")
+        def api(path, method="GET", fields=None, **kwargs):
+            if path in ("/user", "/users/example"):
+                return user
+            if path == "/repos/example/fishmic":
+                return None
+            self.assertEqual((path, method), ("/user/repos", "POST"))
+            self.assertTrue(fields["private"])
+            self.assertFalse(fields["auto_init"])
+            self.assertNotIn("namespace", fields)
+            return dict(fields, owner=user)
+        with patch.object(mirror, "gitee", api), patch.object(mirror, "OWNER", ""):
+            path, remote, repo, created = mirror.project()
+            self.assertTrue(created and repo["private"])
+            self.assertEqual(path, "/repos/example/fishmic")
+            self.assertEqual(remote, "https://gitee.com/example/fishmic")
+
+    def test_attachment_pages(self):
+        def api(path, **kwargs):
+            if path.endswith("page=1"):
+                return [dict(name=f"asset-{i}") for i in range(100)]
+            self.assertTrue(path.endswith("page=2"))
+            return [dict(name="last")]
+        with patch.object(mirror, "gitee", api):
+            self.assertEqual(len(mirror.assets_at("/test")), 101)
 
     def test_release_restart(self):
         release = dict(tag_name="v1.2.0", name="FishMic", prerelease=False,

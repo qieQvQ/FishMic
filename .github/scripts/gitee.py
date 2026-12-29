@@ -50,9 +50,13 @@ def safe_identity(text, *, account=False, field="commit or release"):
 
 def check_profile(user, public):
     """Only report the offending field names, never their values."""
-    fields = {"account handle": user.get("login"), "display name": user.get("name"),
-              "public handle": public.get("login"), "public name": public.get("name"),
+    login = user["login"]
+    check(public.get("login") == login, "Unexpected public profile.")
+    fields = {"display name": user.get("name"), "public name": public.get("name"),
               "public email": public.get("email"), "public bio": public.get("bio")}
+    # Only the account handle can be approved. Pin GITEE_OWNER to it after bootstrap.
+    if OWNER != "@current" and OWNER.lower() != login.lower():
+        fields["account handle"] = login
     blocked = []
     for label, value in fields.items():
         try:
@@ -181,21 +185,18 @@ def project():
     user = gitee("/user", op="Gitee account")
     login = user["login"]
     check(re.fullmatch(r"[A-Za-z0-9_-]+", login), "Unsupported account name.")
-    check(not OWNER or OWNER.lower() == login.lower(), "Gitee token belongs to another account.")
-    OWNER = login
+    check(OWNER in ("", "@current") or OWNER.lower() == login.lower(), "Gitee token belongs to another account.")
     public = gitee("/users/" + login, anonymous=True, op="Public profile")
     check_profile(user, public)
+    OWNER = login
     path = f"/repos/{login}/fishmic"
     repo = gitee(path, allow=(404,), op="Lookup mirror")
     created = False
     if repo is None:
-        fields = dict(name="FishMic", path="fishmic", namespace=login, homepage="https://myfishai.cn/",
-                      auto_init=False, description=DESCRIPTION)
-        # Personal repositories may have to be created privately first.
-        repo = gitee("/user/repos", "POST", dict(fields, public=1),
-                     allow=(400, 403, 422), op="Create public mirror")
-        if repo is None:
-            repo = gitee("/user/repos", "POST", dict(fields, private=True), op="Create personal mirror")
+        # Personal repositories start private. Request visibility after the first push.
+        fields = dict(name="FishMic", path="fishmic", homepage="https://myfishai.cn/",
+                      auto_init=False, description=DESCRIPTION, private=True)
+        repo = gitee("/user/repos", "POST", fields, op="Create personal mirror")
         created = True
 
     check(repo["owner"]["id"] == user["id"] and repo["path"].lower() == "fishmic",
@@ -225,18 +226,34 @@ def sync_git(path, remote, repo, created, tags):
         else:
             refspecs.append(ref + ":" + ref)
     git("push", destination, *refspecs, remote=True)
-    actual = git("ls-remote", destination, "refs/heads/main", remote=True).split()
-    check(actual and actual[0] == git("rev-parse", "HEAD"), "Remote branch verification failed.")
+    refs = git("ls-remote", "--heads", "--tags", destination, remote=True)
+    actual = {ref: sha for sha, ref in (line.split() for line in refs.splitlines())}
+    check(actual.get("refs/heads/main") == git("rev-parse", "HEAD"), "Remote branch verification failed.")
+    for tag in tags:
+        ref = "refs/tags/" + tag
+        check(actual.get(ref) == git("rev-parse", ref), "Remote tag verification failed.")
     print("Verified main and version tags.", flush=True)
-    if repo.get("default_branch") not in (None, "", "main"):
+    repo = gitee(path, op="Refresh Gitee repository")
+    if repo.get("default_branch") != "main":
         gitee(path, "PATCH", dict(name=repo["name"], default_branch="main"), op="Set main branch")
     if repo.get("private") and repo.get("description") == DESCRIPTION:
-        gitee(path, "PATCH", dict(name=repo["name"], private=False), allow=(400, 403, 422),
-              op="Request public visibility")
+        try:
+            gitee(path, "PATCH", dict(name=repo["name"], private=False), op="Request public visibility")
+        except MirrorError as err:
+            print(f"::warning::{err} Continuing with release assets.", flush=True)
 
 
 def assets_at(path):
-    return {a["name"]: a for a in gitee(path + "?per_page=100", op="List Gitee attachments")}
+    assets = {}
+    page = 1
+    while True:
+        batch = gitee(f"{path}?per_page=100&page={page}", op="List Gitee attachments")
+        for asset in batch:
+            check(asset["name"] not in assets, "Duplicate Gitee attachment name.")
+            assets[asset["name"]] = asset
+        if len(batch) < 100:
+            return assets
+        page += 1
 
 
 def sync_release(path, remote, rel, commit):
@@ -244,12 +261,11 @@ def sync_release(path, remote, rel, commit):
     title = rel["name"] or tag
     body = (rel["body"] or title).replace(UPSTREAM + "/releases/download/" + tag + "/",
                                         remote + "/releases/download/" + tag + "/")
-    fields = dict(tag_name=tag, name=title, body=body, target_commitish=commit,
-                  prerelease=bool(rel["prerelease"]))
+    fields = dict(tag_name=tag, name=title, body=body, prerelease=bool(rel["prerelease"]))
     releases = path + "/releases"
     existing = gitee(releases + "/tags/" + tag, allow=(404,), op="Find Gitee release")
     if existing is None:
-        existing = gitee(releases, "POST", fields, op="Create Gitee release")
+        existing = gitee(releases, "POST", dict(fields, target_commitish=commit), op="Create Gitee release")
     elif any(existing.get(k) != fields[k] for k in ("body", "name", "prerelease")):
         gitee(releases + "/" + str(existing["id"]), "PATCH", fields, op="Update Gitee release")
     files_path = f"{releases}/{int(existing['id'])}/attach_files"
