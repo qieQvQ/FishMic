@@ -53,11 +53,14 @@ class MirrorTests(unittest.TestCase):
             self.assertFalse(fields["auto_init"])
             self.assertNotIn("namespace", fields)
             return dict(fields, owner=user)
-        with patch.object(mirror, "gitee", api), patch.object(mirror, "OWNER", ""):
+        with patch.object(mirror, "gitee", api), patch.object(mirror, "OWNER", "example"):
             path, remote, repo, created = mirror.project()
             self.assertTrue(created and repo["private"])
             self.assertEqual(path, "/repos/example/fishmic")
             self.assertEqual(remote, "https://gitee.com/example/fishmic")
+        with patch.object(mirror, "gitee", api), patch.object(mirror, "OWNER", "other"):
+            with self.assertRaises(mirror.MirrorError):
+                mirror.project()
 
     def test_attachment_pages(self):
         def api(path, **kwargs):

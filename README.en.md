@@ -6,6 +6,8 @@
 
 ## Download both apps
 
+**[Gitee mirror for mainland China](https://gitee.com/yu-zong97070/fishmic/releases/latest)** · Download `FishMic-Android.apk` and `FishMic-Windows-x64.exe` from the release attachments. The links below use GitHub.
+
 | Device | Download | What to do |
 | --- | --- | --- |
 | Android 9 or later | [**Android app · APK**](https://github.com/qieQvQ/FishMic/releases/latest/download/FishMic-Android.apk) | Install on your phone and scan the pairing code. |

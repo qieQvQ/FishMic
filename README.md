@@ -6,6 +6,8 @@
 
 ## 下载两个文件
 
+**[国内下载 · Gitee 发行版](https://gitee.com/yu-zong97070/fishmic/releases/latest)**　打开后下载附件中的 `FishMic-Android.apk` 和 `FishMic-Windows-x64.exe`。下表提供 GitHub 直链。
+
 | 设备 | 下载 | 用法 |
 | --- | --- | --- |
 | Android 9 及以上 | [**安卓安装包 · APK**](https://github.com/qieQvQ/FishMic/releases/latest/download/FishMic-Android.apk) | 手机安装，扫码配对 |

@@ -54,8 +54,8 @@ def check_profile(user, public):
     check(public.get("login") == login, "Unexpected public profile.")
     fields = {"display name": user.get("name"), "public name": public.get("name"),
               "public email": public.get("email"), "public bio": public.get("bio")}
-    # Only the account handle can be approved. Pin GITEE_OWNER to it after bootstrap.
-    if OWNER != "@current" and OWNER.lower() != login.lower():
+    # Only the explicitly approved handle can contain a sequence of digits.
+    if OWNER.lower() != login.lower():
         fields["account handle"] = login
     blocked = []
     for label, value in fields.items():
@@ -71,7 +71,7 @@ def request(url, *, method="GET", data=None, headers=None, allow=(), operation="
     req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     for attempt in range(3):
         try:
-            with client.open(req, timeout=150) as response:
+            with client.open(req, timeout=300 if method == "POST" else 90) as response:
                 payload = response.read()
                 return json.loads(payload) if payload else {}
         except urllib.error.HTTPError as err:
@@ -106,7 +106,7 @@ def git(*args, remote=False, missing=False):
         args = ("-c", "credential.helper=", "-c", "credential.https://gitee.com.helper=" + helper,
                 "-c", "http.followRedirects=false", "-c", "http.version=HTTP/1.1",
                 "-c", "http.postBuffer=52428800", *args)
-    run = subprocess.run(["git", *args], env=env, capture_output=True, text=True, timeout=180)
+    run = subprocess.run(["git", *args], env=env, capture_output=True, text=True, timeout=360 if remote else 60)
     if missing and run.returncode:
         return None
     if run.returncode:
@@ -185,7 +185,7 @@ def project():
     user = gitee("/user", op="Gitee account")
     login = user["login"]
     check(re.fullmatch(r"[A-Za-z0-9_-]+", login), "Unsupported account name.")
-    check(OWNER in ("", "@current") or OWNER.lower() == login.lower(), "Gitee token belongs to another account.")
+    check(OWNER and OWNER.lower() == login.lower(), "Set GITEE_OWNER to the approved Gitee account.")
     public = gitee("/users/" + login, anonymous=True, op="Public profile")
     check_profile(user, public)
     OWNER = login
