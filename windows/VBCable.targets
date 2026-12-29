@@ -1,0 +1,22 @@
+<Project>
+  <!-- Keep the upstream archive unchanged. No driver binaries in the source tree.
+       Set BundleVBCable=false for an online guide without an embedded installer. -->
+  <PropertyGroup>
+    <BundleVBCable Condition="'$(BundleVBCable)' == ''">true</BundleVBCable>
+    <CableArchive>VBCABLE_Driver_Pack46.zip</CableArchive>
+    <CableSha256>BC44E8974191A5A2427D6C979E2DAB08DBB09925F3F435DFA2F0BA3E45B6EB90</CableSha256>
+    <CableCache>$(MSBuildProjectDirectory)\obj\vendor</CableCache>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(BundleVBCable)' == 'true'">
+    <EmbeddedResource Include="$(CableCache)\$(CableArchive)" LogicalName="FishMic.VBCable.zip" WithCulture="false" />
+    <AssemblyMetadata Include="VBCableSha256" Value="$(CableSha256)" />
+  </ItemGroup>
+  <Target Name="PrepareVBCable" BeforeTargets="PrepareForBuild"
+          Condition="'$(BundleVBCable)' == 'true' And '$(DesignTimeBuild)' != 'true'">
+    <MakeDir Directories="$(CableCache)" />
+    <DownloadFile SourceUrl="https://download.vb-audio.com/Download_CABLE/$(CableArchive)"
+                  DestinationFolder="$(CableCache)" DestinationFileName="$(CableArchive)"
+                  Retries="2" Condition="!Exists('$(CableCache)\$(CableArchive)')" />
+    <VerifyFileHash File="$(CableCache)\$(CableArchive)" Hash="$(CableSha256)" Algorithm="SHA256" />
+  </Target>
+</Project>

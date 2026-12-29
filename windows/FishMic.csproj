@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>FishMic</AssemblyName>
+    <RootNamespace>FishMic</RootNamespace>
+    <Version>1.1.0</Version>
+    <!-- WPF owns the main HWND and uses the manifest for per-monitor DPI.
+         WinForms supplies only the tray icon and its context menu. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('..\assets\FishMic.ico')">..\assets\FishMic.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.10.0" />
+    <Resource Include="..\assets\fish.png" Link="fish.png" Condition="Exists('..\assets\fish.png')" />
+    <Resource Include="..\assets\FishMic.ico" Link="FishMic.ico" Condition="Exists('..\assets\FishMic.ico')" />
+  </ItemGroup>
+  <Import Project="VBCable.targets" />
+</Project>

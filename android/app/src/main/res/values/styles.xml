@@ -1,0 +1,9 @@
+<resources>
+    <color name="fish_mint">#00AD99</color>
+    <style name="Theme.FishMic" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5FAFA</item>
+        <item name="android:colorAccent">#008978</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
