@@ -16,6 +16,14 @@ class MirrorTests(unittest.TestCase):
                 mirror.safe_identity(label, account=True)
         mirror.safe_identity("FishAi <user@users.noreply.github.com>", account=True)
 
+    def test_profile_privacy(self):
+        private_email = "1" * 8 + "@" + "qq.com"
+        user = dict(name="FishAi", login="fish", email=private_email)
+        mirror.check_profile(user, {"name": "FishAi"})
+        with self.assertRaisesRegex(mirror.MirrorError, "public email") as error:
+            mirror.check_profile(user, user)
+        self.assertNotIn(private_email, str(error.exception))
+
     def test_unrelated_destination(self):
         def foreign(*args, **kwargs):
             if args[0] == "ls-remote":

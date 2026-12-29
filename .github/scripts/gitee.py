@@ -9,6 +9,7 @@ import secrets
 import subprocess
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.request
 
@@ -38,13 +39,27 @@ def check(condition, message):
         raise MirrorError(message)
 
 
-def safe_identity(text, *, account=False):
+def safe_identity(text, *, account=False, field="commit or release"):
     """Fail closed before publishing a numeric handle or QQ contact information."""
     suspect = re.search(r"(?i)@(?:[a-z0-9.-]+\.)?qq\.com|(?:qq|企鹅号)\s*[:：号-]?\s*\d{5,}", text)
     if account:
         text = re.sub(r"\d+\+[\w-]+@users\.noreply\.github\.com", "", text, flags=re.I)
         suspect = suspect or re.search(r"\d{5,}", text)
-    check(not suspect, "Privacy check failed. Review public profile, commit or release contact details.")
+    check(not suspect, f"Privacy check failed. Review {field}.")
+
+
+def check_profile(user, public):
+    """Only report the offending field names, never their values."""
+    fields = {"account handle": user.get("login"), "display name": user.get("name"),
+              "public handle": public.get("login"), "public name": public.get("name"),
+              "public email": public.get("email"), "public bio": public.get("bio")}
+    blocked = []
+    for label, value in fields.items():
+        try:
+            safe_identity(str(value or ""), account=label != "public bio")
+        except MirrorError:
+            blocked.append(label)
+    check(not blocked, "Privacy check failed. Review Gitee " + ", ".join(blocked) + ".")
 
 
 def request(url, *, method="GET", data=None, headers=None, allow=(), operation="request"):
@@ -165,13 +180,11 @@ def project():
     global OWNER
     user = gitee("/user", op="Gitee account")
     login = user["login"]
-    safe_identity(login + " " + (user.get("name") or ""), account=True)
     check(re.fullmatch(r"[A-Za-z0-9_-]+", login), "Unsupported account name.")
     check(not OWNER or OWNER.lower() == login.lower(), "Gitee token belongs to another account.")
     OWNER = login
     public = gitee("/users/" + login, anonymous=True, op="Public profile")
-    safe_identity(" ".join(str(public.get(k) or "") for k in ("login", "name", "email")), account=True)
-    safe_identity(str(public.get("bio") or ""))
+    check_profile(user, public)
     path = f"/repos/{login}/fishmic"
     repo = gitee(path, allow=(404,), op="Lookup mirror")
     created = False
@@ -283,5 +296,7 @@ if __name__ == "__main__":
         sys.exit(1)
     except Exception as err:
         # Private HTTP responses, credentials and payloads must never enter a public build log.
-        print(f"::error::Mirror failed at line {err.__traceback__.tb_lineno} ({type(err).__name__})")
+        frames = [f for f in traceback.extract_tb(err.__traceback__) if f.filename == __file__]
+        line = frames[-1].lineno if frames else "unknown"
+        print(f"::error::Mirror failed at line {line} ({type(err).__name__})")
         sys.exit(1)
